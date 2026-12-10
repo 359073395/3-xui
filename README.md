@@ -4,6 +4,8 @@
 
 ## Linux 一键安装
 
+**VPS 没装 `gh`：** 在这台已登录 GitHub 的 Windows 电脑上双击 `personal\copy-vps-command.cmd`，然后在 VPS 的 SSH 终端粘贴并回车。不用在服务器安装 GitHub CLI 或输入 GitHub 密码。命令含两个安装包的临时下载链接，会选本机架构并核对 SHA-256；过期后重新双击生成。电脑需要 Python 3 和已登录的 GitHub CLI。请不要把临时下载命令发到公开页面。
+
 适用于使用 systemd 的 x86_64 / ARM64 VPS。仓库是私有的：在 VPS 上用有仓库读取权限的账号登录 GitHub CLI（`gh auth login --hostname github.com`），然后运行：
 
 ```bash
