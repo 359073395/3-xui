@@ -7,7 +7,7 @@ die() { printf '%s\n' "$*" >&2; exit 1; }
 usage() {
   printf '%s\n' \
     '用法：bash install-3-xui.sh [menu|install|--verify-only|purge]' \
-    '默认优先使用脚本同目录的对应安装包，否则使用当前用户的 GitHub CLI 登录下载。' \
+    '自动从 GitHub Release 下载安装包；如果脚本同目录已有对应安装包，可以离线使用。' \
     '默认新装或打开菜单；旧版仅补装菜单。显式 install 可更新安装包。'
 }
 # With bash <(...), parse the whole installer before doing any work.
@@ -44,10 +44,11 @@ trap 'rm -rf -- "$tmp"' EXIT
 if [[ -f $here/$asset ]]; then
   cp -- "$here/$asset" "$tmp/$asset"
 else
-  command -v gh >/dev/null || die "未找到本地包 $asset。请使用 gh auth login 登录，或将该包放在脚本旁边。"
+  command -v curl >/dev/null || die '未找到 curl。'
   printf '正在从 %s 下载 %s（%s）…\n' "$repo" "$asset" "$tag"
-  gh release download "$tag" --repo "$repo" --pattern "$asset" --dir "$tmp" ||
-    die '下载失败。请检查网络和当前 gh 账号是否有此私有仓库的读取权限。'
+  curl -fL --retry 2 --connect-timeout 15 --proto '=https' --proto-redir '=https' \
+    --output "$tmp/$asset" "https://$repo/releases/download/$tag/$asset" ||
+    die '无法下载发行包，安装未开始。'
 fi
 (cd "$tmp" && printf '%s  %s\n' "$sha" "$asset" | sha256sum -c -) || die 'SHA-256 校验失败；未解压或安装。'
 [[ $mode != --verify-only ]] || exit 0
