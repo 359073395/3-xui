@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 state=/var/lib/3x-ui-personal
+exec 9>>"$state/.domain.lock"
+flock -x 9
 domain=$(cat "$state/domain")
 [[ $domain =~ ^[a-zA-Z0-9.-]+$ && $domain != *..* ]]
 install -d -m 0750 -o root -g xui-personal "$state/tls"

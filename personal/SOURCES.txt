@@ -1,4 +1,4 @@
-3x-ui-personal 3.12.0-personal.1
+3x-ui-personal 3.12.0-personal.2
 Base: MHSanaei/3x-ui v3.12.0, 0ed4e0355cf1fe94a396d60cb637745a2ded28ec, GPL-3.0.
 https://github.com/MHSanaei/3x-ui/tree/0ed4e0355cf1fe94a396d60cb637745a2ded28ec
 Selected and adapted code: Teminuosi/3x-ui, 35538fb94a896ad3e402e0b1f55dae2cf2d2189b, GPL-3.0.

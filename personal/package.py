@@ -14,7 +14,7 @@ def run():
     raw=a.core_zip.read_bytes()
     if digest(raw)!=expected:raise ValueError('Official Xray zip checksum mismatch')
     files={'x-ui':panel,'LICENSE':(root/'LICENSE').read_bytes(),'使用说明.md':(root/'自用版说明.md').read_bytes()}
-    for f in ['install.sh','renew-cert.sh','3x-ui-personal.service','SOURCES.txt']:files[f]=(root/'personal'/f).read_bytes()
+    for f in ['install.sh','menu.sh','domain.py','renew-cert.sh','3x-ui-personal.service','SOURCES.txt']:files[f]=(root/'personal'/f).read_bytes()
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         for src,dst in [('xray','bin/xray-linux-'+a.arch),('geoip.dat','bin/geoip.dat'),('geosite.dat','bin/geosite.dat'),('LICENSE','Xray-LICENSE'),('README.md','Xray-README.md')]:
             files[dst]=z.read(src)
