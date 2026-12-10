@@ -13,6 +13,7 @@ import (
 	"net/http/httptrace"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -797,7 +798,11 @@ func reserveLoopbackPorts(n int) ([]int, func(), error) {
 // createTestConfigPath returns a unique path for a temporary xray config file in the bin folder.
 // The temp file is created and closed so the path is reserved; Start() will overwrite it.
 func createTestConfigPath() (string, error) {
-	tmpFile, err := os.CreateTemp(config.GetBinFolderPath(), "xray_test_*.json")
+	tempDir := config.GetBinFolderPath()
+	if path := os.Getenv("XUI_PERSONAL_CONFIG"); path != "" {
+		tempDir = filepath.Dir(path)
+	}
+	tmpFile, err := os.CreateTemp(tempDir, "xray_test_*.json")
 	if err != nil {
 		return "", err
 	}

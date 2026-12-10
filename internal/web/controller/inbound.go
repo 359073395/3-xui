@@ -79,6 +79,10 @@ func (a *InboundController) initRouter(g *gin.RouterGroup) {
 	g.GET("/list", a.getInbounds)
 	g.GET("/trafficSnapshot", a.getTrafficSnapshot)
 	g.GET("/list/slim", a.getInboundsSlim)
+	g.GET("/personalSubscription", func(c *gin.Context) {
+		id, err := service.PersonalSubscriptionID(session.GetLoginUser(c).Id)
+		jsonObj(c, id, err)
+	})
 	g.GET("/options", a.getInboundOptions)
 	g.GET("/allLinks", a.getAllInboundLinks)
 	g.GET("/get/:id", a.getInbound)
@@ -205,14 +209,16 @@ func (a *InboundController) delInbound(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "pages.inbounds.toasts.inboundDeleteSuccess"), err)
 		return
 	}
-	needRestart, err := a.inboundService.DelInbound(id)
+	svc := a.inboundService
+	svc.PurgeDetached = c.Query("purgeClients") == "true"
+	needRestart, err := svc.DelInbound(id)
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
 	jsonMsgObj(c, I18nWeb(c, "pages.inbounds.toasts.inboundDeleteSuccess"), id, nil)
 	if needRestart {
-		a.xrayService.SetToNeedRestart()
+		a.xrayService.ReconcileNow()
 	}
 	user := session.GetLoginUser(c)
 	a.broadcastInboundsUpdate(user.Id)
@@ -220,7 +226,8 @@ func (a *InboundController) delInbound(c *gin.Context) {
 }
 
 type bulkDelInboundsRequest struct {
-	Ids []int `json:"ids"`
+	Ids          []int `json:"ids"`
+	PurgeClients bool  `json:"purgeClients"`
 }
 
 // bulkDelInbounds deletes several inbounds in one call. Failures are
@@ -231,14 +238,16 @@ func (a *InboundController) bulkDelInbounds(c *gin.Context) {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
-	result, needRestart, err := a.inboundService.DelInbounds(req.Ids)
+	svc := a.inboundService
+	svc.PurgeDetached = req.PurgeClients
+	result, needRestart, err := svc.DelInbounds(req.Ids)
 	if err != nil {
 		jsonMsg(c, I18nWeb(c, "somethingWentWrong"), err)
 		return
 	}
 	jsonObj(c, result, nil)
 	if needRestart {
-		a.xrayService.SetToNeedRestart()
+		a.xrayService.ReconcileNow()
 	}
 	user := session.GetLoginUser(c)
 	a.broadcastInboundsUpdate(user.Id)
@@ -324,7 +333,11 @@ func (a *InboundController) setInboundEnable(c *gin.Context) {
 	}
 	jsonMsg(c, I18nWeb(c, "pages.inbounds.toasts.inboundUpdateSuccess"), nil)
 	if needRestart {
-		a.xrayService.SetToNeedRestart()
+		if !f.Enable {
+			a.xrayService.ReconcileNow()
+		} else {
+			a.xrayService.SetToNeedRestart()
+		}
 	}
 	// Cross-admin sync: lightweight invalidate signal (a few hundred bytes)
 	// instead of fetching + serialising the whole inbound list. Other open
@@ -379,7 +392,7 @@ func (a *InboundController) delAllInboundClients(c *gin.Context) {
 	}
 	jsonObj(c, result, nil)
 	if needRestart {
-		a.xrayService.SetToNeedRestart()
+		a.xrayService.ReconcileNow()
 	}
 	user := session.GetLoginUser(c)
 	a.broadcastInboundsUpdate(user.Id)

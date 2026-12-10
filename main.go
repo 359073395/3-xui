@@ -581,6 +581,9 @@ func migrateDb() {
 // not override variables already in the environment, so it is a no-op for the
 // systemd-managed service.
 func loadServiceEnvFile() {
+	if os.Getenv("XUI_PERSONAL_ISOLATED") == "1" {
+		return
+	}
 	for _, path := range config.GetEnvFilePaths() {
 		if _, err := os.Stat(path); err != nil {
 			continue

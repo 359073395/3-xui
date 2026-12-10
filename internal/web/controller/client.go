@@ -325,7 +325,7 @@ func (a *ClientController) delete(c *gin.Context) {
 	// Flagged before the error check: a partly-applied delete already removed
 	// the client from the inbounds that succeeded, and those need the restart.
 	if needRestart {
-		a.xrayService.SetToNeedRestart()
+		a.xrayService.ReconcileNow()
 	}
 	// A partly-applied call committed real removals; a rejected one touched
 	// nothing, and broadcasting those would refetch every panel for nothing.
@@ -492,7 +492,7 @@ func (a *ClientController) bulkDetach(c *gin.Context) {
 	}
 	jsonObj(c, result, nil)
 	if needRestart {
-		a.xrayService.SetToNeedRestart()
+		a.xrayService.ReconcileNow()
 	}
 	notifyClientsChanged()
 }
@@ -510,7 +510,7 @@ func (a *ClientController) bulkDelete(c *gin.Context) {
 	}
 	jsonObj(c, result, nil)
 	if needRestart {
-		a.xrayService.SetToNeedRestart()
+		a.xrayService.ReconcileNow()
 	}
 	notifyClientsChanged()
 }
@@ -540,7 +540,11 @@ func (a *ClientController) bulkSetEnable(c *gin.Context, enable bool) {
 	}
 	jsonObj(c, result, nil)
 	if needRestart {
-		a.xrayService.SetToNeedRestart()
+		if !enable {
+			a.xrayService.ReconcileNow()
+		} else {
+			a.xrayService.SetToNeedRestart()
+		}
 	}
 	notifyClientsChanged()
 }
@@ -571,7 +575,7 @@ func (a *ClientController) delDepleted(c *gin.Context) {
 	}
 	jsonObj(c, gin.H{"deleted": deleted}, nil)
 	if needRestart {
-		a.xrayService.SetToNeedRestart()
+		a.xrayService.ReconcileNow()
 	}
 	notifyClientsChanged()
 }
@@ -815,7 +819,7 @@ func (a *ClientController) detach(c *gin.Context) {
 	// Flagged before the error check: a partly-applied detach already removed
 	// the client from the inbounds that succeeded, and those need the restart.
 	if needRestart {
-		a.xrayService.SetToNeedRestart()
+		a.xrayService.ReconcileNow()
 	}
 	// A partly-applied call committed real removals; a rejected one touched
 	// nothing, and broadcasting those would refetch every panel for nothing.

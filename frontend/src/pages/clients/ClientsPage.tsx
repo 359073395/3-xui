@@ -525,6 +525,7 @@ export default function ClientsPage() {
       page: currentPage,
       pageSize: tablePageSize,
       search: debouncedSearch,
+      source: filters.source,
       filter: filters.buckets.join(','),
       protocol: filters.protocols.join(','),
       inbound: effectiveInboundCsv,
@@ -1179,12 +1180,21 @@ export default function ClientsPage() {
         width: 170,
         render: (_v, record) => {
           return (
-            <ClientInboundChips
-              ids={record.inboundIds || EMPTY_INBOUND_IDS}
-              inboundsById={inboundsById}
-              protocolColors={INBOUND_PROTOCOL_COLORS}
-              chipLimit={INBOUND_CHIP_LIMIT}
-            />
+            <>
+              <Tag>
+                {!record.inboundIds?.length
+                  ? '独立'
+                  : record.inboundIds.some((id) => inboundsById[id]?.tag?.startsWith('relay-in-'))
+                    ? '中转'
+                    : '入站'}
+              </Tag>
+              <ClientInboundChips
+                ids={record.inboundIds || EMPTY_INBOUND_IDS}
+                inboundsById={inboundsById}
+                protocolColors={INBOUND_PROTOCOL_COLORS}
+                chipLimit={INBOUND_CHIP_LIMIT}
+              />
+            </>
           );
         },
       },
@@ -1577,6 +1587,21 @@ export default function ClientsPage() {
                           style={{ maxWidth: 320 }}
                           aria-label={t('search')}
                         />
+                        <select
+                          aria-label="来源"
+                          value={filters.source}
+                          onChange={(e) =>
+                            setFilters({
+                              ...filters,
+                              source: e.target.value as ClientFilters['source'],
+                            })
+                          }
+                        >
+                          <option value="">全部来源</option>
+                          <option value="relay">中转</option>
+                          <option value="inbound">普通入站</option>
+                          <option value="standalone">独立账号</option>
+                        </select>
                         <Badge count={activeCount} size="small" offset={[-4, 4]}>
                           <Button
                             icon={<FilterOutlined aria-hidden />}

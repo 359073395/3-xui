@@ -103,6 +103,19 @@ export function useInboundColumns({
 
     const cols: TableColumnType<DBInboundRecord>[] = [
       {
+        title: '来源 / 扫码',
+        key: 'local-qr',
+        width: 110,
+        render: (_, r) => (
+          <>
+            <Tag>{r.tag?.startsWith('relay-in-') ? '中转' : '入站'}</Tag>
+            <button type="button" onClick={() => onRowAction({ key: 'qr', dbInbound: r })}>
+              扫码
+            </button>
+          </>
+        ),
+      },
+      {
         title: 'ID',
         dataIndex: 'id',
         key: 'id',

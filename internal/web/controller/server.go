@@ -210,13 +210,7 @@ func (a *ServerController) getXrayVersion(c *gin.Context) {
 
 // getPanelUpdateInfo retrieves the current and latest panel version.
 func (a *ServerController) getPanelUpdateInfo(c *gin.Context) {
-	info, err := a.panelService.GetUpdateInfo()
-	if err != nil {
-		logger.Debug("panel update check failed:", err)
-		c.JSON(http.StatusOK, entity.Msg{Success: false})
-		return
-	}
-	jsonObj(c, info, nil)
+	jsonObj(c, gin.H{"channel": "personal", "currentVersion": "3.12.0-personal.1", "latestVersion": "3.12.0-personal.1", "updateAvailable": false}, nil)
 }
 
 // installXray installs or updates Xray to the specified version.
@@ -231,24 +225,7 @@ func (a *ServerController) installXray(c *gin.Context) {
 // updater) overrides it for this run. The response's runId identifies this
 // update for a later getUpdateStatus poll.
 func (a *ServerController) updatePanel(c *gin.Context) {
-	devParam := c.PostForm("dev")
-	var runID int64
-	var err error
-	if devParam == "" {
-		runID, err = a.panelService.StartUpdate()
-	} else {
-		dev, perr := strconv.ParseBool(devParam)
-		if perr != nil {
-			jsonMsg(c, "invalid data", perr)
-			return
-		}
-		runID, err = a.panelService.StartUpdateChannel(dev)
-	}
-	var obj any
-	if err == nil {
-		obj = gin.H{"runId": strconv.FormatInt(runID, 10)}
-	}
-	jsonMsgObj(c, I18nWeb(c, "pages.index.panelUpdateStartedPopover"), obj, err)
+	c.JSON(http.StatusOK, entity.Msg{Success: false, Msg: "自用版请用本地发行包更新，网页不会下载或替换面板。"})
 }
 
 // getUpdateStatus reports the outcome of the most recently launched panel

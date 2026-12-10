@@ -39,6 +39,9 @@ func GetBinaryPath() string {
 
 // GetConfigPath returns the path to the Xray configuration file in the binary folder.
 func GetConfigPath() string {
+	if path := os.Getenv("XUI_PERSONAL_CONFIG"); path != "" {
+		return path
+	}
 	return config.GetBinFolderPath() + "/config.json"
 }
 

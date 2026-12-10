@@ -320,6 +320,13 @@ export default function InboundList({
                         <HostRemarksSuffix remarks={hostRemarksByInboundId.get(record.id) ?? []} />
                       </span>
                       <div className="card-actions">
+                        <span>{record.tag?.startsWith('relay-in-') ? '中转' : '入站'}</span>
+                        <button
+                          type="button"
+                          onClick={() => onRowAction({ key: 'qr', dbInbound: record })}
+                        >
+                          扫码
+                        </button>
                         <Tooltip title={t('pages.inbounds.inboundInfo')}>
                           <InfoCircleOutlined
                             className="row-action-trigger"

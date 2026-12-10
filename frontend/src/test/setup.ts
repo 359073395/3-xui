@@ -6,3 +6,9 @@
 if (typeof globalThis.window === 'undefined') {
   (globalThis as unknown as { window: typeof globalThis }).window = globalThis;
 }
+
+if (!globalThis.window.location)
+  Object.defineProperty(globalThis.window, 'location', {
+    configurable: true,
+    value: new URL('https://panel.example.test/'),
+  });

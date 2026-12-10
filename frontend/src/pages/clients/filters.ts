@@ -1,4 +1,5 @@
 export interface ClientFilters {
+  source: '' | 'relay' | 'inbound' | 'standalone';
   buckets: string[];
   protocols: string[];
   inboundIds: number[];
@@ -17,6 +18,7 @@ export interface ClientFilters {
 
 export function emptyFilters(): ClientFilters {
   return {
+    source: '',
     buckets: [],
     protocols: [],
     inboundIds: [],
@@ -29,7 +31,7 @@ export function emptyFilters(): ClientFilters {
 }
 
 export function activeFilterCount(f: ClientFilters): number {
-  let n = 0;
+  let n = f.source ? 1 : 0;
   if (f.buckets.length) n++;
   if (f.protocols.length) n++;
   if (f.inboundIds.length) n++;

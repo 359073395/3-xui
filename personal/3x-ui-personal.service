@@ -1,0 +1,27 @@
+# 3x-ui-personal-v1
+[Unit]
+Description=Personal 3X-UI
+After=network-online.target
+Wants=network-online.target
+[Service]
+User=xui-personal
+Group=xui-personal
+WorkingDirectory=/var/lib/3x-ui-personal/run
+Environment=XUI_PERSONAL_ISOLATED=1
+Environment=XUI_DB_FOLDER=/var/lib/3x-ui-personal/db
+Environment=XUI_LOG_FOLDER=/var/lib/3x-ui-personal/log
+Environment=XUI_BIN_FOLDER=/opt/3x-ui-personal/bin
+Environment=XUI_PERSONAL_CONFIG=/var/lib/3x-ui-personal/run/config.json
+Environment=XRAY_LOCATION_ASSET=/opt/3x-ui-personal/bin
+Environment=TZ=Asia/Shanghai
+ExecStart=/opt/3x-ui-personal/x-ui
+Restart=on-failure
+RestartSec=3s
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/lib/3x-ui-personal/run /var/lib/3x-ui-personal/db /var/lib/3x-ui-personal/log
+[Install]
+WantedBy=multi-user.target

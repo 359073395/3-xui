@@ -61,6 +61,7 @@ export interface ClientQueryParams {
   // CSV strings — frontend joins arrays on ',', backend splits the same way.
   filter?: string;
   protocol?: string;
+  source?: string;
   inbound?: string;
   sort?: string;
   order?: 'ascend' | 'descend';
@@ -113,6 +114,7 @@ export function sameSpeedMap(
 
 function buildQS(p: ClientQueryParams): string {
   const sp = new URLSearchParams();
+  if (p.source) sp.set('source', p.source);
   sp.set('page', String(p.page || 1));
   sp.set('pageSize', String(p.pageSize || DEFAULT_QUERY.pageSize));
   if (p.search) sp.set('search', p.search);

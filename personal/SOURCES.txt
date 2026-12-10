@@ -1,0 +1,15 @@
+3x-ui-personal 3.12.0-personal.1
+Base: MHSanaei/3x-ui v3.12.0, 0ed4e0355cf1fe94a396d60cb637745a2ded28ec, GPL-3.0.
+https://github.com/MHSanaei/3x-ui/tree/0ed4e0355cf1fe94a396d60cb637745a2ded28ec
+Selected and adapted code: Teminuosi/3x-ui, 35538fb94a896ad3e402e0b1f55dae2cf2d2189b, GPL-3.0.
+https://github.com/Teminuosi/3x-ui/tree/35538fb94a896ad3e402e0b1f55dae2cf2d2189b
+Adapted: inbound-presets.ts, relay.ts, batch-relay.ts, two relay dialogs and their tests.
+Reality target defaults: original MHSanaei/3x-ui commit 2fea71387b3cc047acd754f23743a9941d590251.
+Quick create, isolated admin subscription, local-only creation, selective cleanup, integration and packaging are local modifications.
+Panel binaries compiled locally, not obtained from either GitHub release.
+Bundled external core and geodata: XTLS/Xray-core v26.11.9 official release.
+https://github.com/XTLS/Xray-core/releases/tag/v26.11.9
+Xray-linux-64.zip SHA256 b651f7e1d9966ee2c1b1ee1bf8b52c72771824d3065dce96bbc8bcc19ed95f82
+Xray-linux-arm64-v8a.zip SHA256 64ed6858982a7f5eb85d88b811089063bd4f17561f4c8f44e0f1dc8e6f6430be
+Additional sources and external licenses: Xray-LICENSE, Xray-README.md and go.mod/go.sum, frontend/package-lock.json in the source distribution.
+The hashes in SHA256SUMS are integrity checks, not a publisher signature.

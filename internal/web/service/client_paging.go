@@ -46,6 +46,7 @@ type ClientSlim struct {
 // fields treat 0 as "unset" on the lower bound and 0 (or negative) as
 // "unbounded" on the upper bound.
 type ClientPageParams struct {
+	Source   string `form:"source"`
 	Page     int    `form:"page"`
 	PageSize int    `form:"pageSize"`
 	Search   string `form:"search"`
@@ -251,6 +252,16 @@ func (q clientQuery) applyParams(tx *gorm.DB, params ClientPageParams, onlines [
 	if protocols := parseCSVStrings(params.Protocol); len(protocols) > 0 {
 		where("EXISTS (SELECT 1 FROM client_inbounds ci JOIN inbounds ib ON ib.id = ci.inbound_id"+
 			" WHERE ci.client_id = c.id AND LOWER(ib.protocol) IN ?)", protocols)
+	}
+	const attached = "EXISTS (SELECT 1 FROM client_inbounds cs WHERE cs.client_id = c.id)"
+	const relay = "EXISTS (SELECT 1 FROM client_inbounds cs JOIN inbounds i ON cs.inbound_id=i.id WHERE cs.client_id=c.id AND i.tag LIKE 'relay-in-%')"
+	switch params.Source {
+	case "relay":
+		where(relay)
+	case "standalone":
+		where("NOT " + attached)
+	case "inbound":
+		where(attached + " AND NOT " + relay)
 	}
 	if inboundIds := parseCSVInts(params.Inbound); len(inboundIds) > 0 {
 		where("EXISTS (SELECT 1 FROM client_inbounds ci WHERE ci.client_id = c.id AND ci.inbound_id IN ?)", inboundIds)

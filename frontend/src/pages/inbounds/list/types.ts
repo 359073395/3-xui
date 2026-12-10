@@ -22,6 +22,7 @@ export type ProtocolFlags = {
 };
 
 export interface DBInboundRecord extends ProtocolFlags {
+  tag?: string;
   id: number;
   enable: boolean;
   remark: string;
@@ -53,6 +54,7 @@ export interface InboundSpeedEntry {
 }
 
 export type RowAction =
+  | 'qr'
   | 'edit'
   | 'showInfo'
   | 'export'

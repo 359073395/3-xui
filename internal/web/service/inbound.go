@@ -34,6 +34,7 @@ import (
 )
 
 type InboundService struct {
+	PurgeDetached   bool
 	snapshotMerges  map[int]*nodeMergeCache
 	clientService   ClientService
 	fallbackService FallbackService
@@ -1307,6 +1308,9 @@ func (s *InboundService) normalizeMtprotoXrayPort(inbound *model.Inbound, oldSet
 // then saves the inbound to the database and optionally adds it to the running Xray instance.
 // Returns the created inbound, whether Xray needs restart, and any error.
 func (s *InboundService) AddInbound(inbound *model.Inbound) (*model.Inbound, bool, error) {
+	if inbound.NodeID != nil && *inbound.NodeID != 0 {
+		return nil, false, errors.New("自用版仅支持在本机创建入口")
+	}
 	defer InvalidateSubData()
 	inbound.Id = 0
 	if err := normalizeVlessFallbacks(inbound); err != nil {
@@ -1752,7 +1756,16 @@ func (s *InboundService) delInbound(id int) (bool, func(), error) {
 // deleteInboundRow removes an inbound and every row keyed by its id; SQLite
 // hands a freed id out again, so anything left behind binds to the next inbound.
 func (s *InboundService) deleteInboundRow(tx *gorm.DB, id int) error {
+	var candidates []int
+	if s.PurgeDetached {
+		if err := tx.Model(&model.ClientInbound{}).Where("inbound_id = ?", id).Pluck("client_id", &candidates).Error; err != nil {
+			return err
+		}
+	}
 	if err := s.clientService.DetachInbound(tx, id); err != nil {
+		return err
+	}
+	if err := purgePersonalOrphans(tx, candidates); err != nil {
 		return err
 	}
 	if err := tx.Delete(model.Inbound{}, id).Error; err != nil {

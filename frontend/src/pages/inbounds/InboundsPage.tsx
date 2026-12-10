@@ -2,6 +2,9 @@ import { lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Button,
+  Checkbox,
+  QRCode,
+  Space,
   Card,
   Col,
   ConfigProvider,
@@ -24,7 +27,6 @@ import {
 
 import { HttpUtil, SizeFormatter, RandomUtil } from '@/utils';
 import { buildClonePayload } from '@/lib/xray/inbound-clone';
-import { NODE_ELIGIBLE_PROTOCOLS } from '@/lib/xray/node-protocols';
 import {
   genAmneziaWGLinks,
   genInboundLinks,
@@ -49,14 +51,18 @@ import { useInbounds } from './useInbounds';
 import { InboundList } from './list';
 import { LazyMount } from '@/components/utility';
 const InboundFormModal = lazy(() => import('./form/InboundFormModal'));
-const CloneInboundModal = lazy(() => import('./CloneInboundModal'));
 const InboundInfoModal = lazy(() => import('./info/InboundInfoModal'));
 const AttachClientsModal = lazy(() => import('./clients/AttachClientsModal'));
 const AttachExistingClientsModal = lazy(() => import('./clients/AttachExistingClientsModal'));
 const DetachClientsModal = lazy(() => import('./clients/DetachClientsModal'));
 const AddClientsToGroupModal = lazy(() => import('./clients/AddClientsToGroupModal'));
 
+const QuickLocal = lazy(() => import('./QuickLocal'));
+const RelayLocal = lazy(() => import('./RelayWizardModal'));
+const BatchLocal = lazy(() => import('./BatchSocksRelayModal'));
+
 type RowAction =
+  | 'qr'
   | 'edit'
   | 'showInfo'
   | 'export'
@@ -138,25 +144,13 @@ export default function InboundsPage() {
   );
   const showNodeInfo = hasNodeAttachedInbound || hasActiveNode;
 
-  // Ports already bound per clone target (0 = local panel, matching the
-  // clients page node-filter sentinel), for the clone dialog's client-side
-  // conflict pre-check.
-  const clonePortsInUse = useMemo(() => {
-    const map = new Map<number, Set<number>>();
-    for (const ib of dbInbounds || []) {
-      const key = ib.nodeId ?? 0;
-      const ports = map.get(key) ?? new Set<number>();
-      ports.add(ib.port);
-      map.set(key, ports);
-    }
-    return map;
-  }, [dbInbounds]);
-
   useWebSocket({
     traffic: applyTrafficEvent,
     client_stats: applyClientStatsEvent,
   });
 
+  const [quick, setQuick] = useState<'' | 'quick' | 'relay' | 'batch'>('');
+  const [codes, setCodes] = useState<string[] | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<'add' | 'edit'>('add');
   const [formDbInbound, setFormDbInbound] = useState<DBInbound | null>(null);
@@ -174,9 +168,6 @@ export default function InboundsPage() {
 
   const [groupOpen, setGroupOpen] = useState(false);
   const [groupSource, setGroupSource] = useState<DBInbound | null>(null);
-
-  const [cloneOpen, setCloneOpen] = useState(false);
-  const [cloneSource, setCloneSource] = useState<DBInbound | null>(null);
 
   const [textOpen, setTextOpen] = useState(false);
   const [textTitle, setTextTitle] = useState('');
@@ -331,12 +322,16 @@ export default function InboundsPage() {
   }, []);
 
   const exportInboundLinks = useCallback(
-    (dbInbound: DBInbound) => {
+    (dbInbound: DBInbound, qr = false) => {
       const projected = checkFallback(dbInbound);
       const hostOverride = hostOverrideFor(dbInbound);
       const fallbackHostname = preferPublicHost(window.location.hostname, subSettings.publicHost);
       const baseInbound = inboundFromDb(projected);
       if (hostLinksClosed(baseInbound, dbInbound.id, hosts)) {
+        if (qr) {
+          setCodes([]);
+          return;
+        }
         openText({
           title: t('pages.inbounds.exportLinksTitle'),
           content: '',
@@ -357,6 +352,10 @@ export default function InboundsPage() {
         fallbackHostname,
       };
       const content = genInboundLinks(genInput);
+      if (qr) {
+        setCodes(content.split(/\r?\n/).filter((s) => s.includes('://')));
+        return;
+      }
       const tabs: TextModalTab[] | undefined = projected.isWireguard
         ? [
             { key: 'config', label: t('pages.clients.config'), content },
@@ -481,14 +480,30 @@ export default function InboundsPage() {
 
   const confirmDelete = useCallback(
     (dbInbound: DBInbound) => {
+      let purge = false;
       modal.confirm({
         title: t('pages.inbounds.deleteConfirmTitle', { remark: dbInbound.remark }),
-        content: t('pages.inbounds.deleteConfirmContent'),
+        content: (
+          <div>
+            {t('pages.inbounds.deleteConfirmContent')}
+            <p>
+              <Checkbox
+                onChange={(e) => {
+                  purge = e.target.checked;
+                }}
+              >
+                同时清理删除后没有入口的关联账号
+              </Checkbox>
+            </p>
+          </div>
+        ),
         okText: t('delete'),
         okType: 'danger',
         cancelText: t('cancel'),
         onOk: async () => {
-          const msg = await HttpUtil.post(`/panel/api/inbounds/del/${dbInbound.id}`);
+          const msg = await HttpUtil.post(
+            `/panel/api/inbounds/del/${dbInbound.id}?purgeClients=${purge}`,
+          );
           if (msg?.success) await refresh();
         },
       });
@@ -503,16 +518,30 @@ export default function InboundsPage() {
           resolve(false);
           return;
         }
+        let purge = false;
         modal.confirm({
           title: t('pages.inbounds.bulkDeleteConfirmTitle', { count: ids.length }),
-          content: t('pages.inbounds.bulkDeleteConfirmContent'),
+          content: (
+            <div>
+              {t('pages.inbounds.bulkDeleteConfirmContent')}
+              <p>
+                <Checkbox
+                  onChange={(e) => {
+                    purge = e.target.checked;
+                  }}
+                >
+                  同时清理删除后没有入口的关联账号
+                </Checkbox>
+              </p>
+            </div>
+          ),
           okText: t('delete'),
           okType: 'danger',
           cancelText: t('cancel'),
           onOk: async () => {
             const msg = await HttpUtil.post(
               '/panel/api/inbounds/bulkDel',
-              { ids },
+              { ids, purgeClients: purge },
               { headers: { 'Content-Type': 'application/json' } },
             );
             const obj = (msg?.obj ?? {}) as {
@@ -576,16 +605,6 @@ export default function InboundsPage() {
 
   const confirmClone = useCallback(
     (dbInbound: DBInbound) => {
-      // Node-eligible protocol with at least one deployable node → open the
-      // target picker; anything else keeps the original one-click local clone.
-      if (
-        NODE_ELIGIBLE_PROTOCOLS[dbInbound.protocol] &&
-        (nodesList || []).some((n) => n.enable && n.status === 'online')
-      ) {
-        setCloneSource(dbInbound);
-        setCloneOpen(true);
-        return;
-      }
       modal.confirm({
         title: t('pages.inbounds.cloneConfirmTitle', { remark: dbInbound.remark }),
         content: t('pages.inbounds.cloneConfirmContent'),
@@ -600,7 +619,7 @@ export default function InboundsPage() {
         },
       });
     },
-    [modal, nodesList, refresh, t],
+    [modal, refresh, t],
   );
 
   const onGeneralAction = useCallback(
@@ -643,6 +662,7 @@ export default function InboundsPage() {
         'showInfo',
         'export',
         'subs',
+        'qr',
         'clipboard',
         'clone',
         'attachClients',
@@ -656,6 +676,9 @@ export default function InboundsPage() {
       switch (key) {
         case 'edit':
           openEdit(target);
+          break;
+        case 'qr':
+          exportInboundLinks(target, true);
           break;
         case 'showInfo':
           setInfoDbInbound(checkFallback(target));
@@ -793,6 +816,15 @@ export default function InboundsPage() {
                   </Col>
 
                   <Col span={24}>
+                    <Card size="small" title="本机快捷操作" style={{ marginBottom: 12 }}>
+                      <Space wrap>
+                        <Button type="primary" onClick={() => setQuick('quick')}>
+                          快速创建 / 统一订阅
+                        </Button>
+                        <Button onClick={() => setQuick('relay')}>添加中转</Button>
+                        <Button onClick={() => setQuick('batch')}>批量 SOCKS5 中转</Button>
+                      </Space>
+                    </Card>
                     <InboundList
                       dbInbounds={dbInbounds}
                       clientCount={clientCount}
@@ -821,6 +853,45 @@ export default function InboundsPage() {
           </Layout.Content>
         </Layout>
 
+        <LazyMount when={quick === 'quick'}>
+          {quick === 'quick' && (
+            <QuickLocal
+              open={quick === 'quick'}
+              onClose={() => setQuick('')}
+              onCreated={refresh}
+              sub={subSettings}
+            />
+          )}
+        </LazyMount>
+        <LazyMount when={quick === 'relay'}>
+          {quick === 'relay' && (
+            <RelayLocal open={quick === 'relay'} onClose={() => setQuick('')} onCreated={refresh} />
+          )}
+        </LazyMount>
+        <LazyMount when={quick === 'batch'}>
+          {quick === 'batch' && (
+            <BatchLocal
+              open={quick === 'batch'}
+              onClose={() => setQuick('')}
+              onCreated={refresh}
+              usedPorts={dbInbounds.filter((x) => !x.nodeId).map((x) => x.port)}
+            />
+          )}
+        </LazyMount>
+        <Modal
+          open={codes !== null}
+          onCancel={() => setCodes(null)}
+          footer={null}
+          title="节点二维码"
+        >
+          {!codes?.length && '没有可分享的协议链接。'}
+          {codes?.map((value, i) => (
+            <div key={i} style={{ marginBottom: 16 }}>
+              <b>客户端 {i + 1}</b>
+              <QRCode value={value} />
+            </div>
+          ))}
+        </Modal>
         <LazyMount when={formOpen}>
           <InboundFormModal
             open={formOpen}
@@ -829,7 +900,7 @@ export default function InboundsPage() {
             mode={formMode}
             dbInbound={formDbInbound}
             dbInbounds={dbInbounds}
-            availableNodes={nodesList}
+            availableNodes={formMode === 'edit' ? nodesList : []}
             availableNodesFetched={nodesFetched}
           />
         </LazyMount>
@@ -880,16 +951,6 @@ export default function InboundsPage() {
             onClose={() => setGroupOpen(false)}
             onAdded={refresh}
             source={groupSource}
-          />
-        </LazyMount>
-        <LazyMount when={cloneOpen}>
-          <CloneInboundModal
-            open={cloneOpen}
-            onClose={() => setCloneOpen(false)}
-            onCloned={refresh}
-            dbInbound={cloneSource}
-            nodes={nodesList || []}
-            portsInUse={clonePortsInUse}
           />
         </LazyMount>
 

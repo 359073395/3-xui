@@ -999,6 +999,18 @@ export async function parseAmneziaVPNLink(link: string): Promise<Raw | null> {
 
 // Dispatcher — first non-null parser wins. Returns null when no parser
 // recognizes the link's protocol scheme. Async because AmneziaVPN keys are zlib-compressed.
+export function parseRelayShareLink(link: string): Raw | null {
+  const s = link.trim();
+  const result =
+    parseVmessLink(s) ??
+    parseVlessLink(s) ??
+    parseTrojanLink(s) ??
+    parseShadowsocksLink(s) ??
+    parseHysteria2Link(s);
+  if (result) dropHostLocalKeys(result);
+  return result;
+}
+
 export async function parseOutboundLink(link: string): Promise<Raw | null> {
   const trimmed = link.trim();
   if (!trimmed) return null;
